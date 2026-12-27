@@ -35,7 +35,7 @@ function parseFrontmatter(raw: string) {
   // Convert Obsidian ![[screenshot.png]] into standard Markdown image path
   body = body.replace(/!\[\[([^\]]+)\]\]/g, (_, file: string) => {
     const clean = file.trim();
-    const imgPath = "/writeups/images/" + encodeURIComponent(clean);
+    const imgPath =  import.meta.env.BASE_URL+ "/writeups/images/" + encodeURIComponent(clean);
     return "!" + "[" + clean + "](" + imgPath + ")";
   });
 
