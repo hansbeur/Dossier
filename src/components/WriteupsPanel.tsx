@@ -239,6 +239,16 @@ export function WriteupsPanel() {
                                 {box.summary}
                               </p>
                             )}
+                            {(box.releaseDate || box.publishDate) && (
+                              <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-2 font-mono-tech text-[9px] tracking-wider uppercase text-neutral-500">
+                                {box.releaseDate && <span>REL: {box.releaseDate}</span>}
+                                {box.publishDate && (
+                                  <span className="text-neutral-400">
+                                    PUB: {box.publishDate}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-white/10">
@@ -294,6 +304,28 @@ export function WriteupsPanel() {
                           </span>
                         ))}
                       </div>
+
+                      {(selectedBox.releaseDate || selectedBox.publishDate) && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 font-mono-tech text-[10px] tracking-[0.16em] uppercase text-neutral-400">
+                          {selectedBox.releaseDate && (
+                            <span>
+                              BOX RELEASED:{" "}
+                              <span className="text-white">{selectedBox.releaseDate}</span>
+                            </span>
+                          )}
+                          {selectedBox.releaseDate && selectedBox.publishDate && (
+                            <span className="text-white/20">|</span>
+                          )}
+                          {selectedBox.publishDate && (
+                            <span>
+                              PUBLISHED:{" "}
+                              <span className="text-[var(--ak-accent)]">
+                                {selectedBox.publishDate}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="font-mono-tech text-[10px] text-neutral-500">

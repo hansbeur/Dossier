@@ -5,8 +5,9 @@ import { ScrambleText } from "./components/ScrambleText";
 import { useParallax } from "./hooks/useParallax";
 import { WriteupsPanel } from "./components/WriteupsPanel";
 
+const INTRO_STORAGE_KEY = "prts_intro_seen";
 const BASE_DELAY_MS = 600; // Wait for split curtains to clear
-const STEP_MS = 400;       // Delay between each panel
+const STEP_MS = 400;       // Delay between each panel after intro
 
 const SKILLS = [
   { name: "TypeScript / React", level: 8 },
@@ -15,13 +16,23 @@ const SKILLS = [
   { name: "Security Ops", level: 8 },
 ];
 
+function hasSeenIntro(): boolean {
+  try {
+    return sessionStorage.getItem(INTRO_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const stageRef = useRef<HTMLDivElement>(null);
   useParallax(stageRef, 0.08);
 
   const [introKey, setIntroKey] = useState(0);
-  const [revealed, setRevealed] = useState(false);
-  const [scrambleTrigger, setScrambleTrigger] = useState(0);
+  const [showIntro, setShowIntro] = useState(() => !hasSeenIntro());
+  const [usedIntro, setUsedIntro] = useState(() => !hasSeenIntro());
+  const [revealed, setRevealed] = useState(() => hasSeenIntro());
+  const [scrambleTrigger, setScrambleTrigger] = useState(() => (hasSeenIntro() ? 1 : 0));
   const [clock, setClock] = useState(() => new Date().toLocaleTimeString("en-GB"));
 
   useEffect(() => {
@@ -32,32 +43,46 @@ export default function App() {
   }, []);
 
   const handleReveal = useCallback(() => {
+    try {
+      sessionStorage.setItem(INTRO_STORAGE_KEY, "1");
+    } catch {
+      // Ignore storage restrictions in private browsing
+    }
     setRevealed(true);
     setScrambleTrigger((n) => n + 1);
   }, []);
 
   const replayIntro = () => {
     setRevealed(false);
+    setUsedIntro(true);
+    setShowIntro(true);
     setIntroKey((k) => k + 1);
   };
+
+  // Snappy entrance on reload (no curtains to wait for), full stagger after intro
+  const delayBase = usedIntro ? BASE_DELAY_MS : 0;
+  const delayStep = usedIntro ? STEP_MS : 100;
 
   return (
     <div
       ref={stageRef}
-      className="relative min-h-[100dvh] overflow-x-clip bg-[#050505] text-white px-4 sm:px-6 lg:px-8 py-3 sm:py-4 flex flex-col justify-between"
+      className="relative min-h-[100dvh] overflow-x-clip bg-[#050505] text-white px-4 sm:px-6 lg:px-8 pt-14 pb-12 flex flex-col justify-center"
     >
       {/* Parallax Background Grid Layer */}
       <div className="ak-grid-bg ak-parallax-bg fixed inset-0 pointer-events-none" />
 
-      <IntroLoader key={introKey} durationMs={2600} onReveal={handleReveal} />
+      {showIntro && (
+        <IntroLoader key={introKey} durationMs={2600} onReveal={handleReveal} />
+      )}
 
-      {/* PRTS TOP TELEMETRY BAR (Pinned to top edge) */}
+      {/* PERSISTENT PRTS TOP TELEMETRY BAR (h-11 = 44px) */}
       <header
-        style={{ animationDelay: `${BASE_DELAY_MS - 150}ms` }}
+        style={{ animationDelay: `${Math.max(0, delayBase - 150)}ms` }}
         className={[
-          "relative z-10 w-full flex items-center justify-between border-b border-white/15 pb-2.5",
+          "no-print fixed top-0 left-0 right-0 z-[60] h-11 px-4 sm:px-6 lg:px-8",
+          "flex items-center justify-between bg-[#050505]/95 backdrop-blur-sm border-b border-white/15",
           "font-mono-tech text-[10px] tracking-[0.18em] uppercase text-neutral-400",
-          revealed ? "ak-panel-boot" : "opacity-0",
+          revealed ? "ak-panel-boot" : "opacity-0 pointer-events-none",
         ].join(" ")}
       >
         <div className="flex items-center gap-3">
@@ -78,15 +103,15 @@ export default function App() {
         </div>
       </header>
 
-      {/* 3-Tier Responsive HUD Grid (Centered vertically between top & bottom rails) */}
-      <main className="ak-parallax-hud relative z-10 w-full max-w-7xl 2xl:max-w-[1440px] mx-auto my-auto py-6 grid grid-cols-1 sm:grid-cols-6 lg:grid-cols-12 gap-4">
+      {/* 3-Tier Responsive HUD Grid */}
+      <main className="ak-parallax-hud relative z-10 w-full max-w-7xl 2xl:max-w-[1440px] mx-auto py-4 grid grid-cols-1 sm:grid-cols-6 lg:grid-cols-12 gap-4">
         {/* 01: ABOUT ME */}
         <HudPanel
           code="MOD // 01"
           title="ABOUT ME"
           index="01"
           revealed={revealed}
-          delayMs={BASE_DELAY_MS + STEP_MS * 0}
+          delayMs={delayBase + delayStep * 0}
           className="sm:col-span-3 lg:col-span-4"
         >
           <div className="font-display text-2xl font-bold tracking-wider uppercase text-white">
@@ -106,7 +131,7 @@ export default function App() {
           title="RESUME"
           index="02"
           revealed={revealed}
-          delayMs={BASE_DELAY_MS + STEP_MS * 1}
+          delayMs={delayBase + delayStep * 1}
           className="sm:col-span-3 lg:col-span-5"
         >
           <div className="space-y-3 text-xs">
@@ -129,7 +154,7 @@ export default function App() {
           title="SKILLS"
           index="03"
           revealed={revealed}
-          delayMs={BASE_DELAY_MS + STEP_MS * 2}
+          delayMs={delayBase + delayStep * 2}
           className="sm:col-span-6 lg:col-span-3"
         >
           <div className="space-y-3 font-mono-tech text-[11px]">
@@ -160,7 +185,7 @@ export default function App() {
           title="WRITE-UPS"
           index="04"
           revealed={revealed}
-          delayMs={BASE_DELAY_MS + STEP_MS * 3}
+          delayMs={delayBase + delayStep * 3}
           className="sm:col-span-4 lg:col-span-8"
         >
           <WriteupsPanel />
@@ -172,7 +197,7 @@ export default function App() {
           title="SYSTEM"
           index="05"
           revealed={revealed}
-          delayMs={BASE_DELAY_MS + STEP_MS * 4}
+          delayMs={delayBase + delayStep * 4}
           className="sm:col-span-2 lg:col-span-4"
         >
           <div className="flex flex-col gap-2">
@@ -194,13 +219,14 @@ export default function App() {
         </HudPanel>
       </main>
 
-      {/* PRTS BOTTOM RAIL (Pinned to bottom edge) */}
+      {/* PERSISTENT PRTS BOTTOM RAIL (h-8 = 32px) */}
       <footer
-        style={{ animationDelay: `${BASE_DELAY_MS + STEP_MS * 4}ms` }}
+        style={{ animationDelay: `${delayBase + delayStep * 4}ms` }}
         className={[
-          "relative z-10 w-full flex items-center justify-between border-t border-white/10 pt-2",
-          "font-mono-tech text-[9px] tracking-[0.2em] uppercase text-neutral-600",
-          revealed ? "ak-panel-boot" : "opacity-0",
+          "no-print fixed bottom-0 left-0 right-0 z-[60] h-8 px-4 sm:px-6 lg:px-8",
+          "flex items-center justify-between bg-[#050505]/95 backdrop-blur-sm border-t border-white/10",
+          "font-mono-tech text-[9px] tracking-[0.2em] uppercase text-neutral-500",
+          revealed ? "ak-panel-boot" : "opacity-0 pointer-events-none",
         ].join(" ")}
       >
         <span>RHODES ISLAND // INTERNAL NETWORK</span>

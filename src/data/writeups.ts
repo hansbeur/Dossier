@@ -6,6 +6,8 @@ export interface HtbBox {
   os: string;
   tags: string[];
   summary: string;
+  releaseDate: string;
+  publishDate: string;
   content: string;
 }
 
@@ -32,13 +34,14 @@ function parseFrontmatter(raw: string) {
     }
   }
 
-  // Convert Obsidian ![[screenshot.png]] into standard Markdown image path
-  body = body.replace(/!\[\[([^\]]+)\]\]/g, (_, file: string) => {
-    const clean = file.trim();
-    const imgPath =  import.meta.env.BASE_URL+ "/writeups/images/" + encodeURIComponent(clean);
-    return "!" + "[" + clean + "](" + imgPath + ")";
+  // Handles ![[file.png]], ![[nested/folder/file.png]], and ![[folder/file.png|866]]
+  body = body.replace(/!\[\[([^\]]+)\]\]/g, (_, rawFile: string) => {
+    const withoutSize = rawFile.split("|")[0].trim();
+    const filename = withoutSize.split(/[\\/]/).pop() || withoutSize;
+    const imgPath =
+      import.meta.env.BASE_URL + "writeups/images/" + encodeURIComponent(filename);
+    return "!" + "[" + filename + "](" + imgPath + ")";
   });
-
 
   return { meta, body: body.trim() };
 }
@@ -65,6 +68,8 @@ for (const [path, raw] of Object.entries(rawFiles)) {
       ? meta.tags.replace(/^\[|\]$/g, "").split(",").map((t) => t.trim()).filter(Boolean)
       : [],
     summary: meta.summary || "",
+    releaseDate: meta["box release date"] || meta["release date"] || "",
+    publishDate: meta["write up publish date"] || meta["publish date"] || "",
     content: body,
   });
 }
