@@ -2,6 +2,7 @@ export type Difficulty = "easy" | "medium" | "hard";
 
 export interface HtbBox {
   id: string;
+  slug: string;
   name: string;
   os: string;
   tags: string[];
@@ -62,6 +63,7 @@ for (const [path, raw] of Object.entries(rawFiles)) {
 
   HTB_BOXES[tier].push({
     id: `${tier}-${slug}`,
+    slug: slug.toLocaleLowerCase(),
     name: meta.name || slug.toUpperCase(),
     os: meta.os || "Linux",
     tags: meta.tags

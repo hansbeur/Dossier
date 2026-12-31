@@ -208,4 +208,18 @@ body {
   animation: ak-box-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Lock desktop HUD proportions to a 16:10 (1440x900) reference frame across all aspect ratios */
+@media (min-width: 1024px) {
+  html {
+    font-size: clamp(13px, min(1.11vw, 1.77dvh), 20px);
+  }
+}
 
+
+.font-writeup {
+  font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+}
+
+.font-code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}

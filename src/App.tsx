@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { HudPanel } from "./components/HudPanel";
 import { IntroLoader } from "./components/IntroLoader";
 import { ScrambleText } from "./components/ScrambleText";
@@ -28,11 +29,19 @@ export default function App() {
   const stageRef = useRef<HTMLDivElement>(null);
   useParallax(stageRef, 0.08);
 
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isDeepLink = location.pathname !== "/";
+  const isResumeOpen = location.pathname === "/resume";
+
   const [introKey, setIntroKey] = useState(0);
-  const [showIntro, setShowIntro] = useState(() => !hasSeenIntro());
-  const [usedIntro, setUsedIntro] = useState(() => !hasSeenIntro());
-  const [revealed, setRevealed] = useState(() => hasSeenIntro());
-  const [scrambleTrigger, setScrambleTrigger] = useState(() => (hasSeenIntro() ? 1 : 0));
+  const [showIntro, setShowIntro] = useState(() => !hasSeenIntro() && !isDeepLink);
+  const [usedIntro, setUsedIntro] = useState(() => !hasSeenIntro() && !isDeepLink);
+  const [revealed, setRevealed] = useState(() => hasSeenIntro() || isDeepLink);
+  const [scrambleTrigger, setScrambleTrigger] = useState(() =>
+    hasSeenIntro() || isDeepLink ? 1 : 0
+  );
   const [clock, setClock] = useState(() => new Date().toLocaleTimeString("en-GB"));
 
   useEffect(() => {
@@ -41,6 +50,23 @@ export default function App() {
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  // ESC key closes the full-screen /resume Dossier overlay
+  useEffect(() => {
+    if (!isResumeOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") navigate("/");
+    };
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isResumeOpen, navigate]);
 
   const handleReveal = useCallback(() => {
     try {
@@ -53,13 +79,14 @@ export default function App() {
   }, []);
 
   const replayIntro = () => {
+    navigate("/");
     setRevealed(false);
     setUsedIntro(true);
     setShowIntro(true);
     setIntroKey((k) => k + 1);
   };
 
-  // Snappy entrance on reload (no curtains to wait for), full stagger after intro
+  // Snappy entrance on reload/deep-link, full stagger after intro
   const delayBase = usedIntro ? BASE_DELAY_MS : 0;
   const delayStep = usedIntro ? STEP_MS : 100;
 
@@ -69,7 +96,7 @@ export default function App() {
       className="relative min-h-[100dvh] overflow-x-clip bg-[#050505] text-white px-4 sm:px-6 lg:px-8 pt-14 pb-12 flex flex-col justify-center"
     >
       {/* Parallax Background Grid Layer */}
-      <div className="ak-grid-bg ak-parallax-bg fixed inset-0 pointer-events-none" />
+      <div className="ak-grid-bg ak-parallax-bg fixed pointer-events-none" />
 
       {showIntro && (
         <IntroLoader key={introKey} durationMs={2600} onReveal={handleReveal} />
@@ -80,18 +107,22 @@ export default function App() {
         style={{ animationDelay: `${Math.max(0, delayBase - 150)}ms` }}
         className={[
           "no-print fixed top-0 left-0 right-0 z-[60] h-11 px-4 sm:px-6 lg:px-8",
-          "flex items-center justify-between bg-[#050505]/95 backdrop-blur-sm border-b border-white/15",
+          "flex items-center justify-between bg-[#050505] border-b border-white/15",
           "font-mono-tech text-[10px] tracking-[0.18em] uppercase text-neutral-400",
           revealed ? "ak-panel-boot" : "opacity-0 pointer-events-none",
         ].join(" ")}
       >
         <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-2 text-white font-bold">
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="inline-flex items-center gap-2 text-white font-bold hover:text-[var(--ak-accent)] transition-colors cursor-pointer"
+          >
             <span className="inline-block w-2 h-2 rotate-45 bg-[var(--ak-accent)]" />
             PRTS // TERMINAL
-          </span>
+          </button>
           <span className="hidden sm:inline text-neutral-600">|</span>
-          <span className="hidden sm:inline">RHODES ISLAND ARCHIVE</span>
+          <span className="hidden sm:inline">DOSSIER ARCHIVE</span>
         </div>
 
         <div className="flex items-center gap-3">
@@ -104,7 +135,7 @@ export default function App() {
       </header>
 
       {/* 3-Tier Responsive HUD Grid */}
-      <main className="ak-parallax-hud relative z-10 w-full max-w-7xl 2xl:max-w-[1440px] mx-auto py-4 grid grid-cols-1 sm:grid-cols-6 lg:grid-cols-12 gap-4">
+      <main className="ak-parallax-hud relative z-10 w-full max-w-[84rem] mx-auto py-4 grid grid-cols-1 sm:grid-cols-6 lg:grid-cols-12 gap-4">
         {/* 01: ABOUT ME */}
         <HudPanel
           code="MOD // 01"
@@ -145,6 +176,13 @@ export default function App() {
               <div className="font-mono-tech text-[10px] text-neutral-500">2023 – 2025</div>
               <p className="text-neutral-400 mt-1">Another concise achievement with metrics.</p>
             </div>
+            <button
+              type="button"
+              onClick={() => navigate("/resume")}
+              className="no-print mt-2 inline-block font-mono-tech text-[10px] tracking-[0.2em] uppercase text-[var(--ak-accent)] hover:text-white transition-colors cursor-pointer"
+            >
+              OPEN FULL DOSSIER ↗
+            </button>
           </div>
         </HudPanel>
 
@@ -219,17 +257,69 @@ export default function App() {
         </HudPanel>
       </main>
 
+      {/* FULL-SCREEN /resume DOSSIER ROUTE */}
+      {isResumeOpen && (
+        <div className="ak-overlay-in fixed top-11 bottom-8 left-0 right-0 z-50 overflow-y-auto bg-[#050505] p-6 sm:p-10">
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
+              <div>
+                <div className="font-mono-tech text-[10px] tracking-[0.25em] text-[var(--ak-accent)]">
+                  PERSONNEL FILE // DOSSIER
+                </div>
+                <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-wider uppercase mt-1">
+                  RESUME
+                </h1>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="no-print ri-chamfer-sm px-3 py-2 bg-white text-black font-mono-tech text-xs font-bold uppercase hover:opacity-90 cursor-pointer"
+                >
+                  EXPORT PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/")}
+                  className="no-print ri-chamfer-sm px-3 py-2 border border-white/20 bg-white/5 hover:border-[var(--ak-accent)] font-mono-tech text-xs uppercase cursor-pointer"
+                >
+                  ← RETURN TO HUD
+                </button>
+              </div>
+            </div>
+
+            <div className="border border-white/15 bg-[#111111]/90 chamfer-sm p-6 sm:p-8 space-y-6 text-sm text-neutral-300">
+              <section className="space-y-3">
+                <h2 className="font-display text-lg uppercase tracking-wider text-[var(--ak-accent)] border-b border-white/10 pb-1">
+                  EXPERIENCE
+                </h2>
+                <div className="border-l-2 border-[var(--ak-accent)] pl-4">
+                  <div className="font-semibold text-white">Role Title — Company</div>
+                  <div className="font-mono-tech text-[11px] text-neutral-500">2025 – PRESENT</div>
+                  <p className="text-neutral-400 mt-1">Key impact bullet or engineering highlight.</p>
+                </div>
+                <div className="border-l-2 border-white/25 pl-4">
+                  <div className="font-semibold text-white">Previous Role — Organization</div>
+                  <div className="font-mono-tech text-[11px] text-neutral-500">2023 – 2025</div>
+                  <p className="text-neutral-400 mt-1">Another concise achievement with metrics.</p>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* PERSISTENT PRTS BOTTOM RAIL (h-8 = 32px) */}
       <footer
         style={{ animationDelay: `${delayBase + delayStep * 4}ms` }}
         className={[
           "no-print fixed bottom-0 left-0 right-0 z-[60] h-8 px-4 sm:px-6 lg:px-8",
-          "flex items-center justify-between bg-[#050505]/95 backdrop-blur-sm border-t border-white/10",
+          "flex items-center justify-between bg-[#050505] border-t border-white/10",
           "font-mono-tech text-[9px] tracking-[0.2em] uppercase text-neutral-500",
           revealed ? "ak-panel-boot" : "opacity-0 pointer-events-none",
         ].join(" ")}
       >
-        <span>RHODES ISLAND // INTERNAL NETWORK</span>
+        <span>DOSSIER // INTERNAL NETWORK</span>
         <span className="hidden sm:inline">NODE: RI-04 // ENCRYPTED LINK</span>
       </footer>
     </div>
